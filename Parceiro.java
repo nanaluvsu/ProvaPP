@@ -4,13 +4,11 @@ import java.util.*;
 import java.util.concurrent.Semaphore;
 public class Parceiro {
     private Socket conexao;
-    private ObjectOutputStream receptor; //receptor
-    private ObjectInputStream transmissor; // transmissor
-    private Mensagem proxMensagem = null;
+    private ObjectInputStream receptor; //receptor
+    private ObjectOutputStream transmissor; // transmissor
+    private Comunicado proxComunicado = null;
 
     private Semaphore mutex = new Semaphore(1, true); //pesquisar o que a 2 variavel quer dizer.
-
-
 
     public Socket getConexao() {
         return conexao;
@@ -18,20 +16,21 @@ public class Parceiro {
     public void setConexao(Socket conexao) {
         this.conexao = conexao;
     }
-    public ObjectOutputStream getReceptor() {
+    public ObjectInputStream getReceptor() {
         return receptor;
     }
-    public void setReceptor(ObjectOutputStream receptor) {
+    
+    public void setReceptor(ObjectInputStream receptor) {
         this.receptor = receptor;
     }
-    public ObjectInputStream getTransmissor() {
+    public ObjectOutputStream getTransmissor() {
         return transmissor;
     }
-    public void setTransmissor(ObjectInputStream transmissor) {
+    public void setTransmissor(ObjectOutputStream transmissor) {
         this.transmissor = transmissor;
     }
 
-    public Parceiro(Socket conexao, ObjectOutputStream receptor, ObjectInputStream input) {
+    public Parceiro(Socket conexao, ObjectInputStream receptor, ObjectOutputStream input) {
 
         
         setConexao(conexao);
@@ -39,28 +38,57 @@ public class Parceiro {
         setTransmissor(input);
     }
     
-    public void recebeMensagem(Mensagem msg) throws Exception {
+    public void recebeComunicado(Comunicado com) throws Exception {
         try {
-            receptor = getReceptor();
-            receptor.writeObject(msg);
-            receptor.flush();
+            transmissor = getTransmissor();
+            transmissor.writeObject(com);
+            transmissor.flush();
         } catch (IOException ex) {
             System.err.println("Erro na transmissao.");
         }
         
     }
 
-    public Mensagem lookAhead() throws Exception {
+    public Comunicado lookAhead() throws Exception {
         try {
             this.mutex.acquireUninterruptibly();
-            if (this.proxMensagem == null) {
-                this.proxMensagem = (Mensagem) getTransmissor().readObject();
+            if (this.proxComunicado == null) {
+                this.proxComunicado = (Comunicado) getReceptor().readObject();
             }
             this.mutex.release();
-            return this.proxMensagem; 
+            return this.proxComunicado; 
         } catch (Exception ex) {
             throw new Exception("Erro ao ler mensagem.");
         }
         
+    }
+
+    public Comunicado enviaComunicado() throws Exception
+    {
+        try
+        {
+            if (this.proxComunicado==null) this.proxComunicado = (Comunicado)this.receptor.readObject();
+            Comunicado com = this.proxComunicado;
+            this.proxComunicado = null;
+            return com;
+        }
+        catch (Exception erro)
+        {
+            throw new Exception ("Erro de recepcao");
+        }
+    }
+
+    public void goodbye() throws Exception //omg goodbye by Sewerslvt
+    {
+        try
+        {
+            this.transmissor.close();
+            this.receptor.close();
+            this.conexao.close();
+        }
+        catch (Exception erro)
+        {
+            throw new Exception ("Erro na desconexao");
+        }
     }
 }

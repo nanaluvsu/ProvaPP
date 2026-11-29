@@ -31,7 +31,7 @@ public class MaiorVetorAproximado {
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
-            while (true) {
+            while (true) {      
     try {
         System.out.println("Deseja imprimir:");
         System.out.println("[1] Todo o vetor");

@@ -1,16 +1,57 @@
-/* AceitadoraDeConexao 
-Inicia thread SupervisoraDeConexao e esperar encerramento usando join().
-*/
 import java.net.*;
 import java.util.*;
-import java.io.*;
-import java.lang.reflect.Array;
-public class AceitadoraDeConexao extends Thread {
-    private ServerSocket req;
-    private ArrayList<Parceiro> usuarios;
-    private int porta;
 
-    public AceitadoraDeConexao(int porta) {
-        this.porta = porta;
+public class AceitadoraDeConexao extends Thread
+{
+    private ServerSocket        pedido;
+    private ArrayList<Parceiro> usuarios;
+
+    public AceitadoraDeConexao
+    (String porta, ArrayList<Parceiro> usuarios)
+    throws Exception
+    {
+        if (porta==null)
+            throw new Exception ("Porta ausente");
+
+        try
+        {
+            this.pedido =
+            new ServerSocket (Integer.parseInt(porta));
+        }
+        catch (Exception  erro)
+        {
+            throw new Exception ("Porta invalida");
+        }
+
+        if (usuarios==null)
+            throw new Exception ("Usuarios ausentes");
+
+        this.usuarios = usuarios;
+    }
+
+    public void run ()
+    {
+        for(;;)
+        {
+            Socket conexao=null;
+            try {
+                conexao = this.pedido.accept();
+            }
+            catch (Exception ex)
+            {
+                continue;
+            }
+
+            SupervisoraDeConexao supervisoraDeConexao=null;
+            try {
+                supervisoraDeConexao =
+                new SupervisoraDeConexao (conexao, usuarios);
+            }
+            catch (Exception ex)
+            {
+                
+            }
+            supervisoraDeConexao.start();
+        }
     }
 }
