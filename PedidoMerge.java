@@ -1,6 +1,6 @@
 import java.util.Vector;
 
-public class PedidoMerge {
+public class PedidoMerge extends Comunicado {
     private Vector<Byte> primeiro;
     private Vector<Byte> segundo;
     public Vector<Byte> getPrimeiro() {
@@ -16,5 +16,8 @@ public class PedidoMerge {
         this.segundo = segundo;
     }
 
-    
+    public PedidoMerge(Vector<Byte> primeiro, Vector<Byte> segundo) {
+        setPrimeiro(primeiro);
+        setSegundo(segundo);
+    }
 }

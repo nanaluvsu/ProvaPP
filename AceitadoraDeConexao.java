@@ -4,29 +4,19 @@ import java.util.*;
 public class AceitadoraDeConexao extends Thread
 {
     private ServerSocket        pedido;
-    private ArrayList<Parceiro> usuarios;
 
-    public AceitadoraDeConexao
-    (String porta, ArrayList<Parceiro> usuarios)
-    throws Exception
-    {
-        if (porta==null)
-            throw new Exception ("Porta ausente");
-
+    public AceitadoraDeConexao(String porta) throws Exception {
+        if (porta==null) {
+            throw new Exception("Porta ausente.");
+        }
         try
         {
-            this.pedido =
-            new ServerSocket (Integer.parseInt(porta));
+            this.pedido = new ServerSocket (Integer.parseInt(porta));
         }
         catch (Exception  erro)
         {
             throw new Exception ("Porta invalida");
         }
-
-        if (usuarios==null)
-            throw new Exception ("Usuarios ausentes");
-
-        this.usuarios = usuarios;
     }
 
     public void run ()
@@ -45,13 +35,20 @@ public class AceitadoraDeConexao extends Thread
             SupervisoraDeConexao supervisoraDeConexao=null;
             try {
                 supervisoraDeConexao =
-                new SupervisoraDeConexao (conexao, usuarios);
+                new SupervisoraDeConexao (conexao);
             }
             catch (Exception ex)
             {
                 
             }
             supervisoraDeConexao.start();
+            try {
+                supervisoraDeConexao.join();
+            } catch (InterruptedException erro) {
+            Thread.currentThread().interrupt();
+            break;
+}
+            
         }
     }
 }

@@ -24,12 +24,7 @@ public class Processadora extends Thread { // Classes processadoras são as orde
         7. Os elementos dos vetores esq e dir são comparados e o menor elemento é colocado de volta no vetor original.
         8. O processo continua até que todos os elementos de esq e dir tenham sido colocados de volta no vetor original, resultando em um vetor ordenado: [1, 2, 5, 5, 6, 9].
     */
-    public Processadora(String host, int porta, Vector<Byte> vetor, int inicio, int fim) throws Exception{
-        if (host == null) {
-            throw new Exception("Erro: Host não informado / não recebido.");
-        }
-        this.host = host;
-        this.porta = porta;
+    public Processadora(Vector<Byte> vetor, int inicio, int fim) throws Exception{
         this.vetor = vetor;
         this.inicio = inicio;
         this.fim = fim;

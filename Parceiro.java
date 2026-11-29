@@ -31,8 +31,6 @@ public class Parceiro {
     }
 
     public Parceiro(Socket conexao, ObjectInputStream receptor, ObjectOutputStream input) {
-
-        
         setConexao(conexao);
         setReceptor(receptor);
         setTransmissor(input);

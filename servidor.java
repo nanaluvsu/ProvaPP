@@ -1,12 +1,10 @@
 import java.util.Scanner;
 
-import Trabalhador.AceitadoraDeConexao;
-
 public class Servidor
 {
     public static void main(String[] args) throws Exception
     {
-        int porta = args.length == 0 ? 3000 : Integer.parseInt(args[0]);
+        String porta = args[0];
 
         AceitadoraDeConexao a = new AceitadoraDeConexao(porta);
         a.start();
@@ -21,6 +19,7 @@ public class Servidor
             if (teclado.nextLine().trim().equalsIgnoreCase("DESATIVAR"))
                 break;
         }
+
 
         // Desativa o servidor
         //a.desativar();

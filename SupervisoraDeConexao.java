@@ -8,22 +8,88 @@
 import java.io.*;
 import java.net.*;
 import java.util.*;
+
 public class SupervisoraDeConexao extends Thread {
     private Parceiro parceiro;
     private Socket conexao;
-    private ArrayList<Parceiro> usuarios;
 
-    public SupervisoraDeConexao(Parceiro parceiro, Socket conexao, ArrayList<Parceiro> usuarios) {
+    public SupervisoraDeConexao(Parceiro parceiro, Socket conexao ) {
         this.parceiro = parceiro;
         this.conexao = conexao;
-        this.usuarios = usuarios;
     }
 
-    public SupervisoraDeConexao(Socket conexao, ArrayList<Parceiro> usuarios) {
+    public SupervisoraDeConexao(Socket conexao) {
         this.conexao = conexao;
-        this.usuarios = usuarios;
     }
-    
+
+    public Vector<Byte> ordenar(Vector<Byte> vetor) throws Exception {
+        if (vetor == null)
+            throw new Exception("Vetor ausente.");
+
+        if (vetor.isEmpty())
+            return new Vector<>();
+
+        int quantidade = Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
+
+        quantidade = Math.min(quantidade, vetor.size());
+
+        int inicio = 0;
+        Processadora[] processadoras = new Processadora[quantidade];
+
+        for (int i = 0; i < quantidade; i++) {
+            int fim = (i + 1) * vetor.size() / quantidade;
+
+            processadoras[i] = new Processadora(vetor, inicio, fim);
+
+            processadoras[i].setName(
+                    "Processadora " + (i + 1));
+
+            processadoras[i].start();
+            inicio = fim;
+        }
+
+        Vector<Vector<Byte>> partes = new Vector<>();
+
+        for (Processadora processadora : processadoras) {
+            processadora.join();
+
+            partes.add(
+                    processadora.getParteVetor());
+        }
+
+        while (partes.size() > 1) {
+            Vector<Vector<Byte>> novaRodada = new Vector<>();
+
+            Juntadora[] juntadoras = new Juntadora[partes.size() / 2];
+
+            for (int i = 0; i < juntadoras.length; i++) {
+                juntadoras[i] = new Juntadora(
+                        partes.get(i * 2),
+                        partes.get(i * 2 + 1));
+
+                juntadoras[i].setName(
+                        "Juntadora " + (i + 1));
+
+                juntadoras[i].start();
+            }
+
+            for (Juntadora juntadora : juntadoras) {
+                juntadora.join();
+
+                novaRodada.add(juntadora.getResultado());
+            }
+
+            if (partes.size() % 2 != 0) {
+                novaRodada.add(
+                        partes.lastElement());
+            }
+
+            partes = novaRodada;
+        }
+
+        return partes.get(0);
+    }
+
     @Override
     public void run() {
         ObjectOutputStream saida = null;
@@ -31,58 +97,46 @@ public class SupervisoraDeConexao extends Thread {
 
         try {
             saida = new ObjectOutputStream(
-                conexao.getOutputStream()
-            );
+                    conexao.getOutputStream());
 
             entrada = new ObjectInputStream(
-                conexao.getInputStream()
-            );
+                    conexao.getInputStream());
 
-            parceiro = new Parceiro(conexao, saida, entrada);
+            parceiro = new Parceiro(conexao, entrada, saida);
 
             while (true) {
                 Comunicado comunicado = parceiro.enviaComunicado();
 
                 if (comunicado instanceof PedidoOrdenacao) {
-                    PedidoOrdenacao pedido =
-                        (PedidoOrdenacao) comunicado;
+                    PedidoOrdenacao pedido = (PedidoOrdenacao) comunicado;
 
-                    Vector<Byte> vetorOrdenado =
-                        ordenar(pedido.getVetor());
+                    Vector<Byte> vetorOrdenado = ordenar(pedido.getVetor());
 
-                    parceiro.recebeMensagem(
-                        new ResultadoOrdenacao(vetorOrdenado)
-                    );
+                    parceiro.recebeComunicado(
+                            new ResultadoOrdenacao(vetorOrdenado));
                 } else if (comunicado instanceof PedidoMerge) {
-                    PedidoMerge pedido =
-                        (PedidoMerge) comunicado;
+                    PedidoMerge pedido = (PedidoMerge) comunicado;
 
                     Juntadora juntadora = new Juntadora(
-                        pedido.getPrimeiro(),
-                        pedido.getSegundo()
-                    );
+                            pedido.getPrimeiro(),
+                            pedido.getSegundo());
 
                     juntadora.start();
                     juntadora.join();
 
-                    parceiro.recebeMensagem(
-                        new ResultadoMerge(juntadora.getResultado())
-                    );
-                } else if (comunicado instanceof PedidoParaSair) {
+                    parceiro.recebeComunicado(
+                            new ResultadoMerge(juntadora.getResultado()));
+                } else if (comunicado instanceof PedidoSaida) {
                     break;
                 }
             }
-        } catch (Exception erro) {
-            System.err.println(
-                "Erro na supervisora: " + erro.getMessage()
-            );
+        } catch (Exception ex) {
+            System.err.println("Erro na supervisora: " + ex.getMessage());
         } finally {
             try {
-                parceiro.adeus();
-            } catch (Exception erro) {
-                System.err.println(
-                    "Erro ao fechar conexão: " + erro.getMessage()
-                );
+                parceiro.goodbye();
+            } catch (Exception ex) {
+                System.err.println("Erro ao fechar conexão: " + ex.getMessage());
             }
         }
     }

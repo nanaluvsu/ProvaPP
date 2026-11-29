@@ -10,4 +10,8 @@ public class PedidoOrdenacao extends Comunicado {
     public void setVetor(Vector<Byte> vetor) {
         this.vetor = vetor;
     }
+
+    public PedidoOrdenacao(Vector<Byte> vetor) {
+        setVetor(vetor);
+    }
 }

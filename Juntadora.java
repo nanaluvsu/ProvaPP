@@ -19,6 +19,7 @@ public class Juntadora extends Thread {
         return duracao;
     }
 
+
     private Vector<Byte> merge(Vector<Byte> a, Vector<Byte> b) {
 
         Vector<Byte> merged = new Vector<>();
@@ -54,5 +55,6 @@ public class Juntadora extends Thread {
         long fimTempo = System.currentTimeMillis();
         duracao = fimTempo - inicioTempo;
         this.duracao = duracao;
+        this.resultado = resultado;
     }
 }

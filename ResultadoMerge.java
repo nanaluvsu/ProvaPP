@@ -10,4 +10,7 @@ public class ResultadoMerge extends Comunicado {
         this.vetor = vetor;
     }
 
+    public ResultadoMerge(Vector<Byte> vetor) {
+        setVetor(vetor);
+    }
 }

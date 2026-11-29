@@ -1,35 +1,24 @@
 import java.util.Scanner;
 import java.util.Vector;
-import java.util.InputMismatchException; //InputMismatchException é a mais adequada para valores inadequados
-/* Distribuidor:
-    Recebe o tamanho do vetor e a população do mesmo.
-    Divide o vetor em segmentos e envia para as threads Processadoras.
-    Recebe os vetores ordenados das threads Processadoras.
-    Junta os vetores ordenados em um único vetor ordenado.
-    Retorna o vetor ordenado para o Cliente.
-*/
+import java.util.InputMismatchException;
+import java.net.Socket;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 
+/*
+ * Distribuidor:
+ * Recebe o vetor do Cliente, divide-o entre os servidores e coordena
+ * os pedidos de ordenacao e merge enviados pela rede.
+ */
 public class Distribuidor extends Thread {
     private Vector<Byte> vetor;
-    int n;
-    int qtdProcessadores = Runtime.getRuntime().availableProcessors();
+    private int n;
+
+    private String[] hosts;
+    private int[] portas;
+
     private long duracao;
-    Processadora[] threadsProcessadoras;
-    Scanner teclado;
-    private Vector<Long> duracoesThreadsProcessadoras = new Vector<>();
-    private Vector<Long> duracoesThreadsJuntadoras = new Vector<>();
-
-    public long getDuracao() {
-        return duracao;
-    }
-
-    public Vector<Long> getDuracoesThreadsProcessadoras() {
-        return duracoesThreadsProcessadoras;
-    }
-
-    public Vector<Long> getDuracoesThreadsJuntadoras() {
-        return duracoesThreadsJuntadoras;
-    }
+    private Scanner teclado;
 
     public Distribuidor(Scanner teclado) {
         this.teclado = teclado;
@@ -40,96 +29,158 @@ public class Distribuidor extends Thread {
         this.n = n;
     }
 
+    public Distribuidor(Vector<Byte> vetor, String[] hosts, int[] portas) {
+        this.vetor = vetor;
+        this.n = vetor == null ? 0 : vetor.size();
+
+        if (hosts == null || portas == null || hosts.length != portas.length)  {
+            throw new IllegalArgumentException("Cada host deve possuir uma porta correspondente.");
+        }
+            
+        this.hosts = hosts;
+        this.portas = portas;
+    }
+
+    public long getDuracao() {
+        return duracao;
+    }
+
     public Vector<Byte> getVetor() {
         return vetor;
     }
 
+    private Vector<Vector<Byte>> dividirVetor() {
+        Vector<Vector<Byte>> segmentos = new Vector<>();
 
-    private Vector<Byte> juntarVetoresOrdenados(Vector<Vector<Byte>> vetorJoin) {
-        int rodadaExecucao = 1;
-        while (vetorJoin.size() > 1) {
-            System.out.println("\n\n\n Rodada de execucao: " + rodadaExecucao);
-            Vector<Juntadora> juntadoras = new Vector<>(); // vetor de threads juntadoras
-            Vector<Vector<Byte>> proximaRodada = new Vector<>(); // vetor que armazenará os vetores resultantes da próxima rodada de junção
+        if (vetor == null)
+            throw new IllegalArgumentException("Vetor ausente.");
 
-            for (int i = 0; i + 1 < vetorJoin.size(); i += 2) { //enquanto houver pares de vetores, cria uma thread juntadora para cada par
-                Juntadora juntadora = new Juntadora(vetorJoin.get(i), vetorJoin.get(i + 1));  //cria uma thread juntadora recebendo  
-                juntadora.setName("Juntadora " + (i / 2 + 1)); //nomeia a thread juntadora
-                juntadora.start();
-                juntadoras.add(juntadora); //adiciona a thread ao vetor de threads
-            }
+        int quantidade = hosts.length;
 
-            for (int i = 0; i < juntadoras.size(); i++) { // enquanto houver threads juntadoras, aguarda a conclusão de cada uma e adiciona o resultado ao vetor da próxima rodada
-            try {
-                juntadoras.get(i).join();
-                duracoesThreadsJuntadoras.add(juntadoras.get(i).getDuracao());
-                proximaRodada.add(juntadoras.get(i).getResultado()); //adiciona o resultado da thread juntadora ao vetor da próxima rodada
-            } catch (InterruptedException ex) {
-                ex.printStackTrace();
-            }
+        if (quantidade == 0)
+            throw new IllegalArgumentException("Nenhum servidor foi informado.");
+
+        for (int i = 0; i < quantidade; i++) {
+            int inicio = i * vetor.size() / quantidade;
+            int fim = (i + 1) * vetor.size() / quantidade;
+
+            segmentos.add(new Vector<>(vetor.subList(inicio, fim)));
         }
 
-            if (vetorJoin.size() % 2 != 0) {
-                proximaRodada.add(vetorJoin.get(vetorJoin.size() - 1));
-            }
-
-            vetorJoin = proximaRodada;
-            rodadaExecucao++;
-        }
-
-        return vetorJoin.get(0);
-
+        return segmentos;
     }
 
+    private ResultadoOrdenacao solicitarOrdenacao (String host, int porta, Vector<Byte> segmento) throws Exception {
+
+        try (Socket socket = new Socket(host, porta);
+             ObjectOutputStream saida = new ObjectOutputStream(socket.getOutputStream());
+             ObjectInputStream entrada = new ObjectInputStream(socket.getInputStream())) {
+            PedidoOrdenacao pedido = new PedidoOrdenacao(segmento);
+            saida.writeObject(pedido);
+            saida.flush();
+            Comunicado resposta = (Comunicado) entrada.readObject();
+            if (!(resposta instanceof ResultadoOrdenacao))
+                throw new Exception("Resposta inesperada do servidor " + host + ":" + porta);
+
+            return (ResultadoOrdenacao) resposta;
+        }
+    }
+
+    private ResultadoMerge solicitarMerge(
+        String host,
+        int porta,
+        Vector<Byte> primeiro,
+        Vector<Byte> segundo
+    ) throws Exception {
+
+        try (Socket socket = new Socket(host, porta);
+             ObjectOutputStream saida = new ObjectOutputStream(socket.getOutputStream());
+             ObjectInputStream entrada = new ObjectInputStream(socket.getInputStream())) {
+
+            PedidoMerge pedido = new PedidoMerge(primeiro, segundo);
+            saida.writeObject(pedido);
+            saida.flush();
+
+            Object resposta = entrada.readObject();
+
+            if (!(resposta instanceof ResultadoMerge)) {
+                throw new Exception("Resposta inesperada do servidor " + host + ":" + porta);
+            }
+                
+
+            return (ResultadoMerge) resposta;
+        }
+    }
+
+    private Vector<Byte> juntarResultados(
+        Vector<Vector<Byte>> resultadosOrdenados
+    ) throws Exception {
+
+        while (resultadosOrdenados.size() > 1) {
+            Vector<Vector<Byte>> proximaRodada = new Vector<>();
+
+            for (int i = 0; i + 1 < resultadosOrdenados.size(); i += 2) {
+                int servidor = i / 2 % hosts.length;
+
+                ResultadoMerge resultado = solicitarMerge(
+                    hosts[servidor],
+                    portas[servidor],
+                    resultadosOrdenados.get(i),
+                    resultadosOrdenados.get(i + 1)
+                );
+
+                if (resultado.getVetor() == null) {
+                    throw new Exception("Servidor retornou um merge vazio.");
+                }
+                    
+
+                proximaRodada.add(resultado.getVetor());
+            }
+
+            if (resultadosOrdenados.size() % 2 != 0) {
+                proximaRodada.add(
+                    resultadosOrdenados.get(resultadosOrdenados.size() - 1)
+                );
+            }
+
+            resultadosOrdenados = proximaRodada;
+        }
+
+        if (resultadosOrdenados.isEmpty())
+            return new Vector<>();
+
+        return resultadosOrdenados.get(0);
+    }
+
+    @Override
     public void run() {
-        int size = 0;
         long inicioTempo = System.currentTimeMillis();
-        Vector<Byte> vetor = new Vector<>();
-        Vector<Vector<Byte>> vetorJoin = new Vector<>();
 
-        int qtdThreads = qtdProcessadores - 1;
-        if (qtdThreads <= 0) {
-            qtdThreads = 1;
-        }
+        try {
+            Vector<Vector<Byte>> segmentos = dividirVetor();
+            Vector<Vector<Byte>> resultadosOrdenados = new Vector<>();
 
-        int base = vetor.size() / qtdThreads;
-        int resto = vetor.size() % qtdThreads;
-        Processadora[] threads = new Processadora[qtdThreads];
-        int inicio = 0;
+            for (int i = 0; i < segmentos.size(); i++) {
+                ResultadoOrdenacao resultado = solicitarOrdenacao(
+                    hosts[i],
+                    portas[i],
+                    segmentos.get(i)
+                );
 
-        for (int i = 0; i < qtdThreads; i++) {
-            int fim = inicio + base;
+                if (resultado.getVetor() == null)
+                    throw new Exception(
+                        "Servidor " + hosts[i] + ":" + portas[i]
+                        + " retornou uma ordenacao vazia."
+                    );
 
-            if (i < resto) {
-                fim++;
+                resultadosOrdenados.add(resultado.getVetor());
             }
 
-            if (fim > vetor.size()) {
-                System.out.println("indice final ultrapassa o tamanho do vetor. Ajustando para o tamanho maximo.");
-                fim = vetor.size();
-            }
-
-            threads[i] = new Processadora(vetor, inicio, fim);
-            threads[i].setName("Processadora " + (i + 1));
-            threads[i].start();
-
-            inicio = fim;
+            vetor = juntarResultados(resultadosOrdenados);
+        } catch (Exception erro) {
+            System.err.println("Erro no distribuidor: " + erro.getMessage());
         }
 
-        for (int i = 0; i < qtdThreads; i++) {
-            try {
-                threads[i].join();
-                duracoesThreadsProcessadoras.add(threads[i].getDuracao());
-                vetorJoin.add(threads[i].getParteVetor());
-            } catch (InterruptedException ex) {
-                ex.printStackTrace();
-            }
-        }
-
-        Vector<Byte> vetorOrdenado = juntarVetoresOrdenados(vetorJoin);
-        this.vetor = vetorOrdenado;
-        long fimTempo = System.currentTimeMillis();
-        duracao = fimTempo - inicioTempo;
-        this.duracao = duracao;
+        duracao = System.currentTimeMillis() - inicioTempo;
     }
 }

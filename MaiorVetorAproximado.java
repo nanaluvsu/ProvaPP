@@ -96,16 +96,16 @@ if (printOpcao == 1) {
                 }
             }
             if (tempoOpcao == 1) {
-                System.out.println("Tempo de execucao de cada thread:");
-                for (int i = 0; i < distribuidor.getDuracoesThreadsProcessadoras().size(); i++) {
-                    System.out.printf("Processadora %d: %dms%n", i + 1,
-                            distribuidor.getDuracoesThreadsProcessadoras().get(i));
-                }
-                for (int i = 0; i < distribuidor.getDuracoesThreadsJuntadoras().size(); i++) {
-                    System.out.printf("Juntadora %d: %dms%n", i + 1,
-                            distribuidor.getDuracoesThreadsJuntadoras().get(i));
-                }
-                System.out.println("\nTempo de execucao de Distribuidor: " + distribuidor.getDuracao() + "ms");
+                //System.out.println("Tempo de execucao de cada thread:");
+                //for (int i = 0; i < distribuidor.getDuracoesThreadsProcessadoras().size(); i++) {
+                //    System.out.printf("Processadora %d: %dms%n", i + 1,
+                //            distribuidor.getDuracoesThreadsProcessadoras().get(i));
+                //}
+                //for (int i = 0; i < distribuidor.getDuracoesThreadsJuntadoras().size(); i++) {
+                //    System.out.printf("Juntadora %d: %dms%n", i + 1,
+                //            distribuidor.getDuracoesThreadsJuntadoras().get(i));
+                //}
+                //System.out.println("\nTempo de execucao de Distribuidor: " + distribuidor.getDuracao() + "ms");
             }
         } else if (opcao == 2) {
             ProgramaSemParalelismo programa = new ProgramaSemParalelismo(teclado);

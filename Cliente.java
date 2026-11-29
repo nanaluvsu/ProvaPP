@@ -8,13 +8,48 @@
 import java.util.*;
 
 public class Cliente extends Thread {
-    //mover parte de solicitar o tamanho do vetor desejado e a parte de popular o vetor manual ou automaticamente
+    // mover parte de solicitar o tamanho do vetor desejado e a parte de popular o
+    // vetor manual ou automaticamente
+    private String[] hosts;
+    private int[] portas;
     Scanner teclado = new Scanner(System.in);
-    public static void main(String[] args) {
 
-        Cliente cliente = new Cliente();
+    public Cliente(String[] hosts, int[] portas) {
+        this.hosts = hosts;
+        this.portas = portas;
+    }
+
+    public static void main(String[] args) {
+        if (args.length < 1) {
+            System.out.println("Uso esperado: java Cliente host:porta [host:porta ...]");
+            return;
+        }
+        String[] hosts = new String[args.length];
+        int[] portas = new int[args.length];
+    
+        try {
+            for (int i = 0; i < args.length; i++) {
+                String[] hostPorta = args[i].split(":", 2);
+
+                if (hostPorta.length != 2)
+                    throw new Exception();
+
+                hosts[i] = hostPorta[0];
+                portas[i] = Integer.parseInt(hostPorta[1]);
+
+                if (portas[i] < 1 || portas[i] > 65535)
+                    throw new Exception();
+            }
+        } catch (Exception erro) {
+            System.out.println(
+                    "Indique os servidores como host:porta.");
+            return;
+        }
+
+        Cliente cliente = new Cliente(hosts, portas);
         cliente.start();
     }
+
     public void run() {
         int size = 0;
         long inicioTempo = System.currentTimeMillis();
@@ -63,8 +98,16 @@ public class Cliente extends Thread {
 
         // Agora, resta enviar ao servidor. (Distribuidor)
 
-        Distribuidor distribuidor = new Distribuidor(vetor, size);
+        Distribuidor distribuidor = new Distribuidor(vetor, hosts, portas);
         distribuidor.start();
+
+        try {
+            distribuidor.join();
+        } catch (Exception ex) {
+            Thread.currentThread().interrupt();
+        }
+
+        Vector<Byte> vetorOrdenado = distribuidor.getVetor();
     }
 
 }

@@ -11,4 +11,8 @@ public class ResultadoOrdenacao extends Comunicado {
         this.vetor = vetor;
     }
 
+    public ResultadoOrdenacao(Vector<Byte> vetor) {
+        setVetor(vetor);
+    }
+
 }
