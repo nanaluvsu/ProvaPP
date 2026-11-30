@@ -42,7 +42,8 @@ public class Parceiro {
             transmissor.writeObject(com);
             transmissor.flush();
         } catch (IOException ex) {
-            System.err.println("Erro na transmissao.");
+            System.err.println("Erro na transmissao: " + ex);
+            throw new Exception("Erro na transmissao: " + ex, ex);
         }
         
     }
@@ -50,13 +51,16 @@ public class Parceiro {
     public Comunicado lookAhead() throws Exception {
         try {
             this.mutex.acquireUninterruptibly();
-            if (this.proxComunicado == null) {
-                this.proxComunicado = (Comunicado) getReceptor().readObject();
+            try {
+                if (this.proxComunicado == null) {
+                    this.proxComunicado = (Comunicado) getReceptor().readObject();
+                }
+            } finally {
+                this.mutex.release(); // libera mesmo se a leitura falhar (antes o mutex ficava preso)
             }
-            this.mutex.release();
-            return this.proxComunicado; 
+            return this.proxComunicado;
         } catch (Exception ex) {
-            throw new Exception("Erro ao ler mensagem.");
+            throw new Exception("Erro ao ler mensagem: " + ex, ex);
         }
         
     }
@@ -72,7 +76,7 @@ public class Parceiro {
         }
         catch (Exception erro)
         {
-            throw new Exception ("Erro de recepcao");
+            throw new Exception ("Erro de recepcao (conexao encerrada ou mensagem invalida): " + erro, erro);
         }
     }
 
@@ -86,7 +90,7 @@ public class Parceiro {
         }
         catch (Exception erro)
         {
-            throw new Exception ("Erro na desconexao");
+            throw new Exception ("Erro na desconexao: " + erro, erro);
         }
     }
 }

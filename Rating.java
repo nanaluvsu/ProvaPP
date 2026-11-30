@@ -84,13 +84,13 @@ public class Rating {
                 try {
                     servidor.goodbye();
                 } catch (Exception erro) {
-                    System.err.println("Erro ao fechar " + host + ":" + porta);
+                    System.err.println("Erro ao fechar " + host + ":" + porta + ": " + erro);
                 }
             } else if (socket != null) {
                 try {
                     socket.close();
                 } catch (IOException erro) {
-                    System.err.println("Erro ao fechar o socket.");
+                    System.err.println("Erro ao fechar o socket: " + erro);
                 }
             }
         }
@@ -189,23 +189,27 @@ public class Rating {
                 String[] endereco = args[i].split(":", 2);
 
                 if (endereco.length != 2)
-                    throw new Exception();
+                    throw new Exception("'" + args[i] + "' nao esta no formato host:porta");
 
                 hosts[i] = endereco[0];
                 portas[i] = Integer.parseInt(endereco[1]);
 
                 if (portas[i] < 1 || portas[i] > 65535)
-                    throw new Exception();
+                    throw new Exception("porta fora do intervalo 1-65535 em '" + args[i] + "'");
             }
 
             Rating rating = new Rating(hosts, portas);
             rating.executar();
             rating.salvarResultado("rating.txt");
         } catch (Exception erro) {
+<<<<<<< HEAD
             System.err.println("Falha no benchmark: " + erro.getMessage());
             if (erro.getMessage().equals("Connection refused: connect")) {
                 System.err.println("ERRO: Cheque a porta usada.");
             }
+=======
+            System.err.println("Falha no benchmark: " + erro);
+>>>>>>> faaf8e6 (tratamento de erros)
         }
     }
 }

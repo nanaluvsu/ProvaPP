@@ -32,17 +32,17 @@ public class Cliente extends Thread {
                 String[] hostPorta = args[i].split(":", 2);
 
                 if (hostPorta.length != 2)
-                    throw new Exception();
+                    throw new Exception("'" + args[i] + "' nao esta no formato host:porta");
 
                 hosts[i] = hostPorta[0];
                 portas[i] = Integer.parseInt(hostPorta[1]);
 
                 if (portas[i] < 1 || portas[i] > 65535)
-                    throw new Exception();
+                    throw new Exception("porta fora do intervalo 1-65535 em '" + args[i] + "'");
             }
         } catch (Exception erro) {
             System.out.println(
-                    "Indique os servidores como host:porta.");
+                    "Indique os servidores como host:porta. Detalhe: " + erro);
             return;
         }
 
@@ -75,7 +75,14 @@ public class Cliente extends Thread {
         System.out.println("Deseja preencher o vetor manualmente ou com valores aleatorios?");
         System.out.println("[1] Manualmente [2] Aleatorios");
         System.out.println("Em caso de opcao invalida, o vetor sera preenchido com valores aleatorios.");
-        int opcao = teclado.nextInt();
+        int opcao;
+        try {
+            opcao = teclado.nextInt();
+        } catch (InputMismatchException ex) {
+            System.out.println("Entrada invalida. O vetor sera preenchido com valores aleatorios.");
+            teclado.nextLine();
+            opcao = 2;
+        }
         if (opcao == 1) {
             for (int i = 0; i < size; i++) {
                 try {
@@ -83,7 +90,7 @@ public class Cliente extends Thread {
                     byte valor = teclado.nextByte();
                     vetor.add(valor);
                 } catch (InputMismatchException ex) {
-                    System.out.println("Valor excede range de byte.");
+                    System.out.println("Valor invalido. Digite um numero inteiro entre -128 e 127.");
                     teclado.nextLine();
                     i--;
                 }
@@ -104,6 +111,7 @@ public class Cliente extends Thread {
         try {
             distribuidor.join();
         } catch (Exception ex) {
+            System.err.println("Cliente interrompido enquanto aguardava o distribuidor: " + ex);
             Thread.currentThread().interrupt();
         }
 

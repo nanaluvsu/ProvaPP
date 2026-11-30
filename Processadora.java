@@ -105,7 +105,7 @@ public class Processadora extends Thread { // Classes processadoras são as orde
             this.duracao = duracao;
             System.out.println(getName() + " ordenou [" + inicio + ", " + (fim - 1) + "]");
         } catch (Exception ex) {
-            System.err.println("Falha com a thread processadora " + this.host +":" + this.porta);
+            System.err.println("Falha na " + getName() + " ao ordenar [" + inicio + ", " + (fim - 1) + "]: " + ex);
         }
         
     }
