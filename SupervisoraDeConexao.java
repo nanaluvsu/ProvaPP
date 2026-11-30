@@ -136,7 +136,7 @@ public class SupervisoraDeConexao extends Thread {
             try {
                 parceiro.goodbye();
             } catch (Exception ex) {
-                System.err.println("Erro ao fechar conexão: " + ex.getMessage());
+                System.err.println("Erro ao fechar conexao: " + ex.getMessage());
             }
         }
     }
