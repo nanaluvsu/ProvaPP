@@ -57,7 +57,9 @@ Em suma, cada thread ordenadora ordena a parte que lhe cabe recursivamente pelo 
 ---
 
 ## 2ª parte
+
 ### Fluxo (apenas para organização mental)
+
 1. Cliente: Solicita o tamanho do vetor e a população de forma manual ou automática.
 2. Resto de Distribuidor vira um servidor em execução em várias máquinas, recebendo de Cliente um segmento do vetor mencionado em **1.** e o ordenando PARALELAMENTE, como na parte 1.
 3. A main do servidor **deve iniciar a thread AceitadoraDeConexao para então esperar a digitação do comando desativar** que, se for digitado, encerrará a conexão do servidor.
@@ -67,7 +69,11 @@ Em suma, cada thread ordenadora ordena a parte que lhe cabe recursivamente pelo 
 
 ### Como executar?
 
-```javac *.java; java -Xmx8G Cliente```
+#### Rating
+
+```javac *.java | java Servidor [porta] | java Rating [host:porta]```
+
+```javac *.java | java Servidor [porta] | java Cliente```
 
 > Nota sobre o envio parcial:
     O código enviado aqui NÃO foi testado.

@@ -3,7 +3,7 @@ import java.net.*;
 import java.util.*;
 
 public class Rating {
-    private static final int TEST_SIZE = 100_000_000;
+    private static final int TEST_SIZE = 500_000;
     private static final int N_ROUNDS = 3;
 
     private final String[] hosts;
@@ -24,13 +24,14 @@ public class Rating {
     }
 
     private Vector<Byte> gerarVetor() {
-        System.out.println("Gerando vetor de tamanho" + TEST_SIZE);
+        System.out.println("Gerando vetor de tamanho " + TEST_SIZE);
 
-        Vector<Byte> vetor = new Vector<>();
+        Vector<Byte> vetor = new Vector<>(TEST_SIZE);
         Random random = new Random();
 
-        for (int i = 0; i < vetor.size(); i++) {
-            vetor.add((byte) (random.nextInt(256) - 128));
+        for (int i = 0; i < TEST_SIZE; i++) {
+            byte elem = (byte) (random.nextInt(256) - 128);
+            vetor.add(elem);
         }
 
         return vetor;
