@@ -4,6 +4,11 @@ public class Servidor
 {
     public static void main(String[] args) throws Exception
     {
+        if (args.length != 1) {
+            System.out.println("Uso: java Servidor porta");
+            return;
+        }
+
         String porta = args[0];
 
         AceitadoraDeConexao a = new AceitadoraDeConexao(porta);
@@ -12,17 +17,21 @@ public class Servidor
         System.out.println("Servidor ativo na porta " + porta);
         System.out.println("Digite DESATIVAR para encerrar o servidor.");
 
-        Scanner teclado = new Scanner(System.in);
+        boolean desativado = false;
 
-        while (teclado.hasNextLine())
-        {
-            if (teclado.nextLine().trim().equalsIgnoreCase("DESATIVAR"))
-                break;
+        try (Scanner teclado = new Scanner(System.in)) {
+            while (teclado.hasNextLine()) {
+                if (teclado.nextLine().trim().equalsIgnoreCase("DESATIVAR")) {
+                    System.out.println("Desativando servidor...");
+                    desativado = true;
+                    a.desativar();
+                    a.join();
+                    break;
+                }
+            }
         }
 
-
-        // Desativa o servidor
-        //a.desativar();
-        //a.join();
+        if (desativado)
+            System.out.println("Servidor encerrado.");
     }
 }

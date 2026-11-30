@@ -96,10 +96,37 @@ public class Rating {
         }
     }
 
+    private boolean checaHost(String host, int porta) {
+    File arquivo = new File("rating.txt");
+
+    if (!arquivo.exists())
+        return false;
+
+    try (Scanner leitor = new Scanner(arquivo)) {
+        String endereco = host + "," + porta;
+
+        while (leitor.hasNextLine()) {
+            String linha = leitor.nextLine().trim();
+
+            if (!linha.isEmpty() && linha.startsWith(endereco + ","))
+                return true;
+        }
+    } catch (IOException erro) {
+        System.err.println("Erro ao ler rating.txt: " + erro.getMessage());
+    }
+
+    return false;
+}
+
     public long[] executar() throws Exception {
         Vector<Byte> vetor = gerarVetor();
 
         for (int i = 0; i < hosts.length; i++) {
+            boolean checado = checaHost(hosts[i], portas[i]);
+            if (checado) {
+                System.out.println(hosts[i] + ":" + portas[i] + " ja foi testado.");
+                continue;
+            }
             int inicio = i * vetor.size() / hosts.length;
             int fim = (i + 1) * vetor.size() / hosts.length;
 
@@ -126,16 +153,21 @@ public class Rating {
     }
 
     public void salvarResultado(String nomeArquivo) throws IOException {
-        try (PrintWriter arquivo = new PrintWriter(
-                new BufferedWriter(new FileWriter(nomeArquivo)))) {
-            arquivo.println("host,porta,tempo_medio_ms");
+        File arquivoRating = new File(nomeArquivo);
+
+        try (FileWriter arquivo = new FileWriter(arquivoRating, true)) {
+            if (!arquivoRating.exists() || arquivoRating.length() == 0)
+                arquivo.write("host,porta,tempo_medio_ms" + System.lineSeparator());
 
             for (int i = 0; i < hosts.length; i++) {
-                arquivo.println(hosts[i] + "," + portas[i] + "," + tempos[i]);
+                if (!checaHost(hosts[i], portas[i])) {
+                    arquivo.write(hosts[i] + "," + portas[i] + "," + tempos[i]
+                            + System.lineSeparator());
+                }
             }
         }
 
-        System.out.println("Resultados salvos em " + nomeArquivo);
+        System.out.println("Resultados adicionados a " + nomeArquivo);
     }
 
     public long[] getTempos() {
@@ -171,6 +203,9 @@ public class Rating {
             rating.salvarResultado("rating.txt");
         } catch (Exception erro) {
             System.err.println("Falha no benchmark: " + erro.getMessage());
+            if (erro.getMessage().equals("Connection refused: connect")) {
+                System.err.println("ERRO: Cheque a porta usada.");
+            }
         }
     }
 }
