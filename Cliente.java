@@ -103,11 +103,56 @@ public class Cliente extends Thread {
 
         try {
             distribuidor.join();
+            distribuidor.encerrarConexoes();
         } catch (Exception ex) {
             Thread.currentThread().interrupt();
         }
 
         Vector<Byte> vetorOrdenado = distribuidor.getVetor();
+
+        System.out.println("Ordenacao concluida. Elementos: "
+                + vetorOrdenado.size());
+        System.out.println("Tempo distribuido: " + distribuidor.getDuracao() + " ms");
+
+        System.out.println("Deseja imprimir:");
+        System.out.println("[1] Todo o vetor");
+        System.out.println("[2] Parte especifica do vetor");
+        System.out.println("[3] Nao imprimir");
+
+        int opcaoImpressao = teclado.nextInt();
+
+        if (opcaoImpressao == 1) {
+            for (Byte valor : vetorOrdenado)
+                System.out.print(valor + " ");
+            System.out.println();
+        } else if (opcaoImpressao == 2) {
+            int inicio = 0;
+            int fim = 0;
+
+            while (true) {
+                try {
+                    System.out.print("Indice inicial: ");
+                    inicio = teclado.nextInt();
+
+                    System.out.print("Indice final: ");
+                    fim = teclado.nextInt();
+
+                    if (inicio >= 0 && inicio <= fim
+                            && fim < vetorOrdenado.size())
+                        break;
+
+                    System.out.println("Intervalo invalido.");
+                } catch (InputMismatchException ex) {
+                    System.out.println("Digite indices inteiros validos.");
+                    teclado.nextLine();
+                }
+            }
+
+            for (int i = inicio; i <= fim; i++)
+                System.out.print(vetorOrdenado.get(i) + " ");
+
+            System.out.println();
+        }
     }
 
 }

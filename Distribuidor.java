@@ -1,6 +1,9 @@
 import java.util.Scanner;
 import java.util.Vector;
 import java.util.InputMismatchException;
+import java.util.*;
+import java.io.File;
+import java.io.IOException;
 import java.net.Socket;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -20,6 +23,10 @@ public class Distribuidor extends Thread {
     private long duracao;
     private Scanner teclado;
 
+    private Socket[] conexoes;
+    private ObjectOutputStream[] transmissores;
+    private ObjectInputStream[] receptores;
+
     public Distribuidor(Scanner teclado) {
         this.teclado = teclado;
     }
@@ -33,12 +40,15 @@ public class Distribuidor extends Thread {
         this.vetor = vetor;
         this.n = vetor == null ? 0 : vetor.size();
 
-        if (hosts == null || portas == null || hosts.length != portas.length)  {
+        if (hosts == null || portas == null || hosts.length != portas.length) {
             throw new IllegalArgumentException("Cada host deve possuir uma porta correspondente.");
         }
-            
+
         this.hosts = hosts;
         this.portas = portas;
+        this.conexoes = new Socket[hosts.length];
+        this.transmissores = new ObjectOutputStream[hosts.length];
+        this.receptores = new ObjectInputStream[hosts.length];
     }
 
     public long getDuracao() {
@@ -60,56 +70,77 @@ public class Distribuidor extends Thread {
         if (quantidade == 0)
             throw new IllegalArgumentException("Nenhum servidor foi informado.");
 
+        ordenaHost();
+
+        double somaPesos = 0.0;
+        double[] pesos = new double[quantidade];
+
         for (int i = 0; i < quantidade; i++) {
-            int inicio = i * vetor.size() / quantidade;
-            int fim = (i + 1) * vetor.size() / quantidade;
+            long tempo = lerDesempenho(hosts[i], portas[i]);
+
+            if (tempo == Long.MAX_VALUE)
+                tempo = 1;
+
+            pesos[i] = 1.0 / tempo;
+            somaPesos += pesos[i];
+        }
+
+        int inicio = 0;
+
+        for (int i = 0; i < quantidade; i++) {
+            int fim;
+
+            if (i == quantidade - 1) {
+                fim = vetor.size();
+            } else {
+                double proporcaoAcumulada = 0.0;
+
+                for (int j = 0; j <= i; j++)
+                    proporcaoAcumulada += pesos[j] / somaPesos;
+
+                fim = (int) Math.round(vetor.size() * proporcaoAcumulada);
+            }
 
             segmentos.add(new Vector<>(vetor.subList(inicio, fim)));
+            inicio = fim;
         }
 
         return segmentos;
     }
 
-    private ResultadoOrdenacao solicitarOrdenacao (String host, int porta, Vector<Byte> segmento) throws Exception {
+    private ResultadoOrdenacao solicitarOrdenacao(String host, int porta, Vector<Byte> segmento) throws Exception {
+        abrirConexao(host, porta);
 
-        try (Socket socket = new Socket(host, porta);
-             ObjectOutputStream saida = new ObjectOutputStream(socket.getOutputStream());
-             ObjectInputStream entrada = new ObjectInputStream(socket.getInputStream())) {
-            PedidoOrdenacao pedido = new PedidoOrdenacao(segmento);
-            saida.writeObject(pedido);
-            saida.flush();
-            Comunicado resposta = (Comunicado) entrada.readObject();
-            if (!(resposta instanceof ResultadoOrdenacao))
-                throw new Exception("Resposta inesperada do servidor " + host + ":" + porta);
+        int indice = indiceServidor(host, porta);
+        transmissores[indice].writeObject(new PedidoOrdenacao(segmento));
+        transmissores[indice].flush();
 
-            return (ResultadoOrdenacao) resposta;
-        }
+        Comunicado resposta = (Comunicado) receptores[indice].readObject();
+
+        if (!(resposta instanceof ResultadoOrdenacao))
+            throw new Exception("Resposta inesperada do servidor " + host + ":" + porta);
+
+        return (ResultadoOrdenacao) resposta;
     }
 
     private ResultadoMerge solicitarMerge(
-        String host,
-        int porta,
-        Vector<Byte> primeiro,
-        Vector<Byte> segundo
+            String host,
+            int porta,
+            Vector<Byte> primeiro,
+            Vector<Byte> segundo
     ) throws Exception {
+        abrirConexao(host, porta);
 
-        try (Socket socket = new Socket(host, porta);
-             ObjectOutputStream saida = new ObjectOutputStream(socket.getOutputStream());
-             ObjectInputStream entrada = new ObjectInputStream(socket.getInputStream())) {
+        int indice = indiceServidor(host, porta);
+        transmissores[indice].writeObject(new PedidoMerge(primeiro, segundo));
+        transmissores[indice].flush();
 
-            PedidoMerge pedido = new PedidoMerge(primeiro, segundo);
-            saida.writeObject(pedido);
-            saida.flush();
+        Comunicado resposta = (Comunicado) receptores[indice].readObject();
 
-            Object resposta = entrada.readObject();
+        if (!(resposta instanceof ResultadoMerge))
+            throw new Exception("Resposta inesperada do servidor " + host + ":" + porta);
 
-            if (!(resposta instanceof ResultadoMerge)) {
-                throw new Exception("Resposta inesperada do servidor " + host + ":" + porta);
-            }
-                
-
-            return (ResultadoMerge) resposta;
-        }
+        return (ResultadoMerge) resposta;
     }
 
     private Vector<Byte> juntarResultados(
@@ -152,11 +183,119 @@ public class Distribuidor extends Thread {
         return resultadosOrdenados.get(0);
     }
 
+    private long lerDesempenho(String host, int porta) {
+        File arquivo = new File("rating.txt");
+
+        if (!arquivo.exists())
+            return Long.MAX_VALUE;
+
+        try (Scanner leitor = new Scanner(arquivo)) {
+            while (leitor.hasNextLine()) {
+                String linha = leitor.nextLine().trim();
+                String[] campos = linha.split(",");
+
+                if (campos.length == 3
+                        && campos[0].equals(host)
+                        && Integer.parseInt(campos[1]) == porta) {
+                    return Long.parseLong(campos[2]);
+                }
+            }
+        } catch (IOException | NumberFormatException erro) {
+            System.err.println("Erro ao ler rating.txt: " + erro.getMessage());
+        }
+
+        return Long.MAX_VALUE;
+    }
+
+    private void ordenaHost() {
+        Integer[] indices = new Integer[hosts.length];
+
+        for (int i = 0; i < indices.length; i++)
+            indices[i] = i;
+
+        Arrays.sort(indices, (a, b) ->
+                Long.compare(
+                        lerDesempenho(hosts[a], portas[a]),
+                        lerDesempenho(hosts[b], portas[b])));
+
+        String[] hostsOrdenados = new String[hosts.length];
+        int[] portasOrdenadas = new int[portas.length];
+
+        for (int i = 0; i < indices.length; i++) {
+            int indiceOriginal = indices[i];
+            hostsOrdenados[i] = hosts[indiceOriginal];
+            portasOrdenadas[i] = portas[indiceOriginal];
+        }
+
+        hosts = hostsOrdenados;
+        portas = portasOrdenadas;
+    }
+
+    private int indiceServidor(String host, int porta) {
+        for (int i = 0; i < hosts.length; i++) {
+            if (hosts[i].equals(host) && portas[i] == porta)
+                return i;
+        }
+
+        throw new IllegalArgumentException("Servidor nao encontrado: "
+                + host + ":" + porta);
+    }
+
+    private void abrirConexao(String host, int porta) throws Exception {
+        int indice = indiceServidor(host, porta);
+
+        if (conexoes[indice] != null)
+            return;
+
+        conexoes[indice] = new Socket(host, porta);
+        transmissores[indice] = new ObjectOutputStream(
+                conexoes[indice].getOutputStream());
+        receptores[indice] = new ObjectInputStream(
+                conexoes[indice].getInputStream());
+    }
+
+    public void encerrarConexoes() {
+        if (conexoes == null)
+            return;
+
+        for (int i = 0; i < conexoes.length; i++) {
+            if (conexoes[i] == null)
+                continue;
+
+            try {
+                if (transmissores[i] != null)
+                    transmissores[i].writeObject(new PedidoSaida());
+
+                if (transmissores[i] != null)
+                    transmissores[i].flush();
+            } catch (Exception erro) {
+                System.err.println("Erro ao enviar PedidoSaida para "
+                        + hosts[i] + ":" + portas[i]);
+            }
+
+            try {
+                if (receptores[i] != null)
+                    receptores[i].close();
+                if (transmissores[i] != null)
+                    transmissores[i].close();
+                conexoes[i].close();
+            } catch (Exception erro) {
+                System.err.println("Erro ao fechar conexao com "
+                        + hosts[i] + ":" + portas[i]);
+            }
+
+            receptores[i] = null;
+            transmissores[i] = null;
+            conexoes[i] = null;
+        }
+    }
+
     @Override
     public void run() {
         long inicioTempo = System.currentTimeMillis();
 
         try {
+            ordenaHost();
             Vector<Vector<Byte>> segmentos = dividirVetor();
             Vector<Vector<Byte>> resultadosOrdenados = new Vector<>();
 
@@ -179,6 +318,8 @@ public class Distribuidor extends Thread {
             vetor = juntarResultados(resultadosOrdenados);
         } catch (Exception erro) {
             System.err.println("Erro no distribuidor: " + erro.getMessage());
+        } finally {
+            encerrarConexoes();
         }
 
         duracao = System.currentTimeMillis() - inicioTempo;

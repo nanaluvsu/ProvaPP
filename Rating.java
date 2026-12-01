@@ -122,11 +122,6 @@ public class Rating {
         Vector<Byte> vetor = gerarVetor();
 
         for (int i = 0; i < hosts.length; i++) {
-            boolean checado = checaHost(hosts[i], portas[i]);
-            if (checado) {
-                System.out.println(hosts[i] + ":" + portas[i] + " ja foi testado.");
-                continue;
-            }
             int inicio = i * vetor.size() / hosts.length;
             int fim = (i + 1) * vetor.size() / hosts.length;
 
@@ -154,20 +149,50 @@ public class Rating {
 
     public void salvarResultado(String nomeArquivo) throws IOException {
         File arquivoRating = new File(nomeArquivo);
+        Vector<String> linhas = new Vector<>();
 
-        try (FileWriter arquivo = new FileWriter(arquivoRating, true)) {
-            if (!arquivoRating.exists() || arquivoRating.length() == 0)
-                arquivo.write("host,porta,tempo_medio_ms" + System.lineSeparator());
+        if (arquivoRating.exists()) {
+            try (Scanner leitor = new Scanner(arquivoRating)) {
+                while (leitor.hasNextLine()) {
+                    String linha = leitor.nextLine().trim();
 
-            for (int i = 0; i < hosts.length; i++) {
-                if (!checaHost(hosts[i], portas[i])) {
-                    arquivo.write(hosts[i] + "," + portas[i] + "," + tempos[i]
-                            + System.lineSeparator());
+                    if (!linha.isEmpty())
+                        linhas.add(linha);
                 }
             }
         }
 
-        System.out.println("Resultados adicionados a " + nomeArquivo);
+        if (linhas.isEmpty()) {
+            linhas.add("host,porta,tempo_medio_ms");
+        }
+
+        for (int i = 0; i < hosts.length; i++) {
+            String endereco = hosts[i] + "," + portas[i];
+            boolean encontrado = false;
+
+            for (int j = 1; j < linhas.size(); j++) {
+                String[] campos = linhas.get(j).split(",");
+
+                if (campos.length == 3
+                        && campos[0].equals(hosts[i])
+                        && campos[1].equals(Integer.toString(portas[i]))) {
+                    linhas.set(j, endereco + "," + tempos[i]);
+                    encontrado = true;
+                    break;
+                }
+            }
+
+            if (!encontrado)
+                linhas.add(endereco + "," + tempos[i]);
+        }
+
+        try (FileWriter arquivo = new FileWriter(arquivoRating, false)) {
+            for (String linha : linhas) {
+                arquivo.write(linha + System.lineSeparator());
+            }
+        }
+
+        System.out.println("Tempos atualizados em " + nomeArquivo);
     }
 
     public long[] getTempos() {
