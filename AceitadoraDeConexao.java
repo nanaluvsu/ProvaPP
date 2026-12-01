@@ -13,7 +13,7 @@ public class AceitadoraDeConexao extends Thread
         try {
             this.pedido = new ServerSocket(Integer.parseInt(porta));
         } catch (Exception erro) {
-            throw new Exception("Porta invalida");
+            throw new Exception ("Porta invalida ou indisponivel (" + porta + "): " + erro, erro);
         }
     }
 
@@ -54,6 +54,11 @@ public class AceitadoraDeConexao extends Thread
                 supervisoraDeConexao = new SupervisoraDeConexao(conexao);
             } catch (Exception ex) {
                 System.err.println("Erro ao criar supervisora: " + ex.getMessage());
+                try {
+                    conexao.close();
+                } catch (Exception e) {
+                    System.err.println("Erro ao fechar conexao: " + e.getMessage());
+                }
                 continue;
             }
 
@@ -65,6 +70,12 @@ public class AceitadoraDeConexao extends Thread
                 Thread.currentThread().interrupt();
                 break;
             }
+
+            System.err.println("Aceitadora interrompida: encerrando.");
+            Thread.currentThread().interrupt();
+            break;
         }
+
+        
     }
 }

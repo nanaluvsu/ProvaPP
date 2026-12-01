@@ -31,8 +31,9 @@ public class Cliente extends Thread {
             for (int i = 0; i < args.length; i++) {
                 String[] hostPorta = args[i].split(":", 2);
 
-                if (hostPorta.length != 2)
-                    throw new Exception();
+                if (hostPorta.length != 2) {
+                    throw new Exception("'" + args[i] + "' nao esta no formato host:porta");
+                }
 
                 hosts[i] = hostPorta[0];
                 portas[i] = Integer.parseInt(hostPorta[1]);
@@ -42,7 +43,7 @@ public class Cliente extends Thread {
             }
         } catch (Exception erro) {
             System.out.println(
-                    "Indique os servidores como host:porta.");
+                    "Indique os servidores como host:porta. Detalhe: " + erro);
             return;
         }
 
