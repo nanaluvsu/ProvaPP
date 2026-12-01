@@ -71,9 +71,13 @@ Em suma, cada thread ordenadora ordena a parte que lhe cabe recursivamente pelo 
 
 #### Rating
 
-```javac *.java | java Servidor [porta] | java Rating [host:porta]```
+```javac *.java```
 
-```javac *.java | java Servidor [porta] | java Cliente```
+```java Servidor [porta]```
+
+```java Rating [host:porta]```
+
+```java Cliente [host:porta]```
 
 > Nota sobre o envio parcial:
     O código enviado aqui NÃO foi testado.
