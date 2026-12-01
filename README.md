@@ -81,3 +81,6 @@ Em suma, cada thread ordenadora ordena a parte que lhe cabe recursivamente pelo 
 
 > Nota sobre o envio parcial:
     O código enviado aqui NÃO foi testado.
+
+> Nota sobre o envio completo:
+    Utilizei um computador com 4 processadores, então não podia usar números grandes. 
