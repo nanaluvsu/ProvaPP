@@ -293,7 +293,14 @@ public class Distribuidor extends Thread {
         if (conexoes[indice] != null)
             return;
 
-        conexoes[indice] = new Socket(host, porta);
+        try {
+            conexoes[indice] = new Socket(host, porta);
+        } catch (java.net.ConnectException erro) {
+            throw new Exception("SERVIDOR_INDISPONIVEL: o servidor "
+                    + host + ":" + porta
+                    + " esta desativado ou nao esta aceitando conexoes.");
+        }
+
         transmissores[indice] = new ObjectOutputStream(
                 conexoes[indice].getOutputStream());
         receptores[indice] = new ObjectInputStream(
@@ -368,6 +375,9 @@ public class Distribuidor extends Thread {
                     && erro.getMessage().startsWith("SERVIDOR_DESATIVANDO")) {
                 System.out.println(erro.getMessage());
                 System.out.println("Operacao encerrada: o servidor foi desativado.");
+            } else if (erro.getMessage() != null
+                    && erro.getMessage().startsWith("SERVIDOR_INDISPONIVEL")) {
+                System.out.println(erro.getMessage());
             } else if (erro.getMessage() != null
                     && erro.getMessage().contains("Connection refused")) {
                 System.out.println("SERVIDOR_INDISPONIVEL: nenhum servidor esta aceitando conexoes nessa porta.");
