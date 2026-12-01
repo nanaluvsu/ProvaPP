@@ -73,10 +73,23 @@ public class Cliente extends Thread {
             }
         }
 
-        System.out.println("Deseja preencher o vetor manualmente ou com valores aleatorios?");
-        System.out.println("[1] Manualmente [2] Aleatorios");
-        System.out.println("Em caso de opcao invalida, o vetor sera preenchido com valores aleatorios.");
-        int opcao = teclado.nextInt();
+        int opcao = 0;
+
+        while (true) {
+            try {
+                System.out.println("Deseja preencher o vetor manualmente ou com valores aleatorios?");
+                System.out.println("[1] Manualmente [2] Aleatorios");
+                opcao = teclado.nextInt();
+
+                if (opcao == 1 || opcao == 2)
+                    break;
+
+                System.out.println("Opcao invalida. Digite 1 ou 2.");
+            } catch (InputMismatchException ex) {
+                System.out.println("Entrada invalida. Digite 1 ou 2.");
+                teclado.nextLine();
+            }
+        }
         if (opcao == 1) {
             for (int i = 0; i < size; i++) {
                 try {
@@ -104,23 +117,47 @@ public class Cliente extends Thread {
 
         try {
             distribuidor.join();
-            distribuidor.encerrarConexoes();
         } catch (Exception ex) {
             Thread.currentThread().interrupt();
         }
 
+        if (!distribuidor.foiBemSucedido()) {
+            System.out.println("Cliente encerrado sem resultado.");
+            teclado.close();
+            return;
+        }
+
         Vector<Byte> vetorOrdenado = distribuidor.getVetor();
+
+        if (vetorOrdenado == null || vetorOrdenado.isEmpty()) {
+            System.out.println(
+                    "Nao foi possivel obter o vetor ordenado.");
+            return;
+        }
 
         System.out.println("Ordenacao concluida. Elementos: "
                 + vetorOrdenado.size());
         System.out.println("Tempo distribuido: " + distribuidor.getDuracao() + " ms");
 
-        System.out.println("Deseja imprimir:");
-        System.out.println("[1] Todo o vetor");
-        System.out.println("[2] Parte especifica do vetor");
-        System.out.println("[3] Nao imprimir");
+        int opcaoImpressao = 0;
 
-        int opcaoImpressao = teclado.nextInt();
+        while (true) {
+            try {
+                System.out.println("Deseja imprimir:");
+                System.out.println("[1] Todo o vetor");
+                System.out.println("[2] Parte especifica do vetor");
+                System.out.println("[3] Nao imprimir");
+                opcaoImpressao = teclado.nextInt();
+
+                if (opcaoImpressao >= 1 && opcaoImpressao <= 3)
+                    break;
+
+                System.out.println("Opcao invalida. Digite 1, 2 ou 3.");
+            } catch (InputMismatchException ex) {
+                System.out.println("Entrada invalida. Digite 1, 2 ou 3.");
+                teclado.nextLine();
+            }
+        }
 
         if (opcaoImpressao == 1) {
             for (Byte valor : vetorOrdenado)

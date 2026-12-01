@@ -12,6 +12,7 @@ import java.util.*;
 public class SupervisoraDeConexao extends Thread {
     private Parceiro parceiro;
     private Socket conexao;
+    private volatile boolean desativada;
 
     public SupervisoraDeConexao(Parceiro parceiro, Socket conexao ) {
         this.parceiro = parceiro;
@@ -88,6 +89,20 @@ public class SupervisoraDeConexao extends Thread {
         }
 
         return partes.get(0);
+    }
+
+    public void desativar() {
+        desativada = true;
+
+        if (parceiro != null) {
+            try {
+                parceiro.recebeComunicado(new AvisoDesativacao());
+                parceiro.goodbye();
+            } catch (Exception erro) {
+                System.err.println("Erro ao avisar desativacao: "
+                        + erro.getMessage());
+            }
+        }
     }
 
     @Override

@@ -1,6 +1,3 @@
-import java.util.Scanner;
-import java.util.Vector;
-import java.util.InputMismatchException;
 import java.util.*;
 import java.io.File;
 import java.io.IOException;
@@ -26,6 +23,8 @@ public class Distribuidor extends Thread {
     private Socket[] conexoes;
     private ObjectOutputStream[] transmissores;
     private ObjectInputStream[] receptores;
+
+    private boolean sucesso = false;
 
     public Distribuidor(Scanner teclado) {
         this.teclado = teclado;
@@ -59,49 +58,92 @@ public class Distribuidor extends Thread {
         return vetor;
     }
 
+    public boolean foiBemSucedido() {
+        return sucesso;
+    }
+
     private Vector<Vector<Byte>> dividirVetor() {
         Vector<Vector<Byte>> segmentos = new Vector<>();
 
         if (vetor == null)
             throw new IllegalArgumentException("Vetor ausente.");
 
-        int quantidade = hosts.length;
+        if (vetor.isEmpty())
+            throw new IllegalArgumentException("O vetor esta vazio.");
 
-        if (quantidade == 0)
+        if (hosts == null || hosts.length == 0)
             throw new IllegalArgumentException("Nenhum servidor foi informado.");
 
         ordenaHost();
 
-        double somaPesos = 0.0;
+        int quantidade = Math.min(hosts.length, vetor.size());
+        int[] tamanhos = new int[quantidade];
         double[] pesos = new double[quantidade];
+        double somaPesos = 0.0;
+
+        long somaTempos = 0;
+        int servidoresMedidos = 0;
 
         for (int i = 0; i < quantidade; i++) {
             long tempo = lerDesempenho(hosts[i], portas[i]);
 
-            if (tempo == Long.MAX_VALUE)
-                tempo = 1;
+            if (tempo != Long.MAX_VALUE && tempo > 0) {
+                somaTempos += tempo;
+                servidoresMedidos++;
+            }
+        }
+
+        double tempoMedio = servidoresMedidos == 0
+                ? 1.0
+                : (double) somaTempos / servidoresMedidos;
+
+        for (int i = 0; i < quantidade; i++) {
+            long tempo = lerDesempenho(hosts[i], portas[i]);
+
+            if (tempo == Long.MAX_VALUE || tempo <= 0)
+                tempo = (long) tempoMedio;
 
             pesos[i] = 1.0 / tempo;
             somaPesos += pesos[i];
         }
 
+        int[] inteiros = new int[quantidade];
+        double[] restos = new double[quantidade];
+        int elementosExtras = vetor.size() - quantidade;
+
+        for (int i = 0; i < quantidade; i++) {
+            double extraExato = elementosExtras * pesos[i] / somaPesos;
+            inteiros[i] = (int) extraExato;
+            restos[i] = extraExato - inteiros[i];
+            tamanhos[i] = 1 + inteiros[i];
+        }
+
+        int tamanhoDistribuido = quantidade;
+
+        for (int i = 0; i < quantidade; i++)
+            tamanhoDistribuido += inteiros[i];
+
+        int restante = vetor.size() - tamanhoDistribuido;
+
+        Integer[] indices = new Integer[quantidade];
+
+        for (int i = 0; i < quantidade; i++)
+            indices[i] = i;
+
+        Arrays.sort(indices, (a, b) ->
+                Double.compare(restos[b], restos[a]));
+
+        for (int i = 0; i < restante; i++)
+            tamanhos[indices[i]]++;
+
         int inicio = 0;
 
         for (int i = 0; i < quantidade; i++) {
-            int fim;
+            int fim = inicio + tamanhos[i];
 
-            if (i == quantidade - 1) {
-                fim = vetor.size();
-            } else {
-                double proporcaoAcumulada = 0.0;
+            segmentos.add(new Vector<>(
+                    vetor.subList(inicio, fim)));
 
-                for (int j = 0; j <= i; j++)
-                    proporcaoAcumulada += pesos[j] / somaPesos;
-
-                fim = (int) Math.round(vetor.size() * proporcaoAcumulada);
-            }
-
-            segmentos.add(new Vector<>(vetor.subList(inicio, fim)));
             inicio = fim;
         }
 
@@ -117,6 +159,11 @@ public class Distribuidor extends Thread {
 
         Comunicado resposta = (Comunicado) receptores[indice].readObject();
 
+        if (resposta instanceof AvisoDesativacao)
+            throw new Exception("SERVIDOR_DESATIVANDO: o servidor "
+                    + host + ":" + porta
+                    + " esta sendo desativado.");
+
         if (!(resposta instanceof ResultadoOrdenacao))
             throw new Exception("Resposta inesperada do servidor " + host + ":" + porta);
 
@@ -127,8 +174,7 @@ public class Distribuidor extends Thread {
             String host,
             int porta,
             Vector<Byte> primeiro,
-            Vector<Byte> segundo
-    ) throws Exception {
+            Vector<Byte> segundo) throws Exception {
         abrirConexao(host, porta);
 
         int indice = indiceServidor(host, porta);
@@ -137,6 +183,11 @@ public class Distribuidor extends Thread {
 
         Comunicado resposta = (Comunicado) receptores[indice].readObject();
 
+        if (resposta instanceof AvisoDesativacao)
+            throw new Exception("SERVIDOR_DESATIVANDO: o servidor "
+                    + host + ":" + porta
+                    + " esta sendo desativado.");
+
         if (!(resposta instanceof ResultadoMerge))
             throw new Exception("Resposta inesperada do servidor " + host + ":" + porta);
 
@@ -144,8 +195,7 @@ public class Distribuidor extends Thread {
     }
 
     private Vector<Byte> juntarResultados(
-        Vector<Vector<Byte>> resultadosOrdenados
-    ) throws Exception {
+            Vector<Vector<Byte>> resultadosOrdenados) throws Exception {
 
         while (resultadosOrdenados.size() > 1) {
             Vector<Vector<Byte>> proximaRodada = new Vector<>();
@@ -154,24 +204,21 @@ public class Distribuidor extends Thread {
                 int servidor = i / 2 % hosts.length;
 
                 ResultadoMerge resultado = solicitarMerge(
-                    hosts[servidor],
-                    portas[servidor],
-                    resultadosOrdenados.get(i),
-                    resultadosOrdenados.get(i + 1)
-                );
+                        hosts[servidor],
+                        portas[servidor],
+                        resultadosOrdenados.get(i),
+                        resultadosOrdenados.get(i + 1));
 
                 if (resultado.getVetor() == null) {
                     throw new Exception("Servidor retornou um merge vazio.");
                 }
-                    
 
                 proximaRodada.add(resultado.getVetor());
             }
 
             if (resultadosOrdenados.size() % 2 != 0) {
                 proximaRodada.add(
-                    resultadosOrdenados.get(resultadosOrdenados.size() - 1)
-                );
+                        resultadosOrdenados.get(resultadosOrdenados.size() - 1));
             }
 
             resultadosOrdenados = proximaRodada;
@@ -213,10 +260,9 @@ public class Distribuidor extends Thread {
         for (int i = 0; i < indices.length; i++)
             indices[i] = i;
 
-        Arrays.sort(indices, (a, b) ->
-                Long.compare(
-                        lerDesempenho(hosts[a], portas[a]),
-                        lerDesempenho(hosts[b], portas[b])));
+        Arrays.sort(indices, (a, b) -> Long.compare(
+                lerDesempenho(hosts[a], portas[a]),
+                lerDesempenho(hosts[b], portas[b])));
 
         String[] hostsOrdenados = new String[hosts.length];
         int[] portasOrdenadas = new int[portas.length];
@@ -301,23 +347,33 @@ public class Distribuidor extends Thread {
 
             for (int i = 0; i < segmentos.size(); i++) {
                 ResultadoOrdenacao resultado = solicitarOrdenacao(
-                    hosts[i],
-                    portas[i],
-                    segmentos.get(i)
-                );
+                        hosts[i],
+                        portas[i],
+                        segmentos.get(i));
 
                 if (resultado.getVetor() == null)
                     throw new Exception(
-                        "Servidor " + hosts[i] + ":" + portas[i]
-                        + " retornou uma ordenacao vazia."
-                    );
+                            "Servidor " + hosts[i] + ":" + portas[i]
+                                    + " retornou uma ordenacao vazia.");
 
                 resultadosOrdenados.add(resultado.getVetor());
             }
 
             vetor = juntarResultados(resultadosOrdenados);
+            sucesso = vetor != null && !vetor.isEmpty();
         } catch (Exception erro) {
-            System.err.println("Erro no distribuidor: " + erro.getMessage());
+            sucesso = false;
+
+            if (erro.getMessage() != null
+                    && erro.getMessage().startsWith("SERVIDOR_DESATIVANDO")) {
+                System.out.println(erro.getMessage());
+                System.out.println("Operacao encerrada: o servidor foi desativado.");
+            } else if (erro.getMessage() != null
+                    && erro.getMessage().contains("Connection refused")) {
+                System.out.println("SERVIDOR_INDISPONIVEL: nenhum servidor esta aceitando conexoes nessa porta.");
+            } else {
+                System.err.println("Erro no distribuidor: " + erro.getMessage());
+            }
         } finally {
             encerrarConexoes();
         }

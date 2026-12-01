@@ -5,6 +5,7 @@ public class AceitadoraDeConexao extends Thread
 {
     private ServerSocket pedido;
     private volatile boolean ativa = true;
+    private volatile SupervisoraDeConexao supervisoraAtual;
 
     public AceitadoraDeConexao(String porta) throws Exception {
         if (porta == null)
@@ -19,6 +20,9 @@ public class AceitadoraDeConexao extends Thread
 
     public void desativar() {
         ativa = false;
+
+        if (supervisoraAtual != null)
+            supervisoraAtual.desativar();
 
         try {
             if (pedido != null && !pedido.isClosed())
@@ -62,6 +66,7 @@ public class AceitadoraDeConexao extends Thread
                 continue;
             }
 
+            supervisoraAtual = supervisoraDeConexao;
             supervisoraDeConexao.start();
 
             try {
@@ -71,9 +76,8 @@ public class AceitadoraDeConexao extends Thread
                 break;
             }
 
-            System.err.println("Aceitadora interrompida: encerrando.");
-            Thread.currentThread().interrupt();
-            break;
+            if (supervisoraAtual == supervisoraDeConexao)
+                supervisoraAtual = null;
         }
 
         
